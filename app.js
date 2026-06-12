@@ -17,7 +17,7 @@ async function initGame() {
   const BULLET_SPEED = 12;  
   const MAX_SHOTS = 10;
   const GAME_TIME_SEC = 60;
-  const ASTEROID_COUNT = 1;
+  const ASTEROID_COUNT = 8;
   const ASTEROID_MIN_RADIUS = 20;
   const ASTEROID_MAX_RADIUS = 35;
   const BOSS_BULLET_SPEED = 4;
