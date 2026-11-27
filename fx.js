@@ -159,7 +159,7 @@ export function createScenery({ bgTexture, textures }) {
 
   const bg = new PIXI.Sprite(bgTexture);
   bg.anchor.set(0.5);
-  bg.tint = 0xa2a2b2;
+  bg.tint = 0xe4e6ee;
 
   const starsFar = new PIXI.TilingSprite({ texture: textures.starsFar, width: 16, height: 16 });
   starsFar.blendMode = 'add';
@@ -167,7 +167,7 @@ export function createScenery({ bgTexture, textures }) {
 
   const starsNear = new PIXI.TilingSprite({ texture: textures.starsNear, width: 16, height: 16 });
   starsNear.blendMode = 'add';
-  starsNear.alpha = 0.9;
+  starsNear.alpha = 0.6;
 
   backdrop.addChild(bg, starsFar, starsNear);
 
@@ -383,12 +383,16 @@ export function createFx({ world, layer }) {
     shake(5, 220);
   }
 
-  function hitBoss(x, y) {
+  function hitBoss(x, y, debris = []) {
     flash(x, y, 30, 0xff6a30, 300);
     flash(x, y, 13, 0xffe6c8, 160);
     ring(x, y, 48, 0xff8a6a, 300);
     sparks(x, y, 18, { speedMin: 3, speedMax: 12, tints: HULL_SPARKS, angle: Math.PI / 2, spread: 2.6 });
     puffs(x, y, 2, 18, COLORS.soot, 0.5);
+    if (debris.length) {
+      // a plate or two knocked off the hull
+      chips(x, y, 2, pick(debris), 70, 0xffffff, 4);
+    }
     shake(8, 280);
   }
 
@@ -457,7 +461,7 @@ export function createFx({ world, layer }) {
       ring(x, y, radius * 5, 0xffb38a, 700);
       ring(x, y, radius * 2.6, 0xffffff, 420);
       sparks(x, y, 60, { speedMin: 3, speedMax: 17, tints: HULL_SPARKS, lifeMin: 380, lifeMax: 1000, length: 0.6 });
-      debris.forEach((texture) => chips(x, y, 4, texture, radius * 1.2, 0x5a5a66, 7));
+      debris.forEach((texture) => chips(x, y, 2, texture, radius * 2.4, 0xffffff, 8));
       puffs(x, y, 12, radius, COLORS.soot, 0.6);
       shake(18, 720);
       onBlast();

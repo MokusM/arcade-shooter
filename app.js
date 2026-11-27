@@ -1,5 +1,6 @@
 import { createFx, createScenery, COLORS } from './fx.js';
 import { createUi } from './ui.js';
+import { createAudio } from './audio.js';
 
 async function initGame() {
   // The playfield has a fixed size in its own units and is scaled to the window.
@@ -7,10 +8,11 @@ async function initGame() {
   const FIELD_LANDSCAPE = { width: 1280, height: 720 };
   const FIELD_PORTRAIT = { width: 540, height: 960 };
   const LEVEL_COUNT = 2;
-  const SHIP_TEXTURE_PATH = './assets/ship.png';
-  const BG_TEXTURE_PATH = './assets/bg.jpg';
+  const SHIP_TEXTURE_PATH = './assets/ship.webp';
+  const BG_TEXTURE_PATH = './assets/bg.webp';
   const BOSS_TEXTURE_PATH = './assets/boss.webp';
   const ASTEROID_TEXTURE_PATHS = [1, 2, 3, 4].map((n) => `./assets/asteroid-${n}.webp`);
+  const DEBRIS_TEXTURE_PATHS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `./assets/debris-${n}.webp`);
   const SHIP_DISPLAY_SIZE = 85;
   const SHIP_MAX_TILT = 18;
   const SHIP_TILT_LERP = 0.2;
@@ -40,7 +42,7 @@ async function initGame() {
   const BOSS_Y = 160;
 
   // Presentation only: none of these touch the rules above.
-  const SHIP_ENGINES = [{ x: -14, y: 37 }, { x: 14, y: 37 }];
+  const SHIP_ENGINES = [{ x: -8.3, y: 40 }, { x: 8.3, y: 40 }]; // nozzle centres in ship.webp at 85 units
   const ASTEROID_SPRITE_SCALE = 2.2; // sprite size per unit of hit radius: the rock's body covers the hit circle
   const ASTEROID_MAX_TILT = 0.5; // the rocks are lit from the upper left, so they only lean a little
   const BOSS_SPRITE_ANCHOR = { x: 0.5013, y: 0.4667 }; // the reactor eye, centre of the hit circle
@@ -54,6 +56,9 @@ async function initGame() {
     portrait: FIELD_PORTRAIT,
     rules: { levels: LEVEL_COUNT, asteroids: ASTEROID_COUNT, bossHp: BOSS_MAX_HP, timeSec: GAME_TIME_SEC, shots: MAX_SHOTS },
   });
+
+  const audio = createAudio();
+  ui.setSound(audio.isEnabled());
 
   let fieldWidth = ui.field.width;
   let fieldHeight = ui.field.height;
@@ -71,11 +76,12 @@ async function initGame() {
   app.canvas.style.display = 'block';
   document.getElementById('app').appendChild(app.canvas);
 
-  await PIXI.Assets.load([SHIP_TEXTURE_PATH, BG_TEXTURE_PATH, BOSS_TEXTURE_PATH, ...ASTEROID_TEXTURE_PATHS]);
+  await PIXI.Assets.load([SHIP_TEXTURE_PATH, BG_TEXTURE_PATH, BOSS_TEXTURE_PATH, ...ASTEROID_TEXTURE_PATHS, ...DEBRIS_TEXTURE_PATHS]);
   const shipTexture = PIXI.Assets.get(SHIP_TEXTURE_PATH);
   const bgTexture = PIXI.Assets.get(BG_TEXTURE_PATH);
   const bossTexture = PIXI.Assets.get(BOSS_TEXTURE_PATH);
   const asteroidTextures = ASTEROID_TEXTURE_PATHS.map((path) => PIXI.Assets.get(path));
+  const debrisTextures = DEBRIS_TEXTURE_PATHS.map((path) => PIXI.Assets.get(path));
 
   // Scene graph: `world` is what the camera shakes; vignette and grain sit on the lens above it.
   const world = new PIXI.Container();
@@ -86,7 +92,10 @@ async function initGame() {
   const fx = createFx({ world, layer: fxLayer });
   const scenery = createScenery({ bgTexture, textures: fx.textures });
 
-  world.addChild(scenery.backdrop, gameLayer, fxLayer);
+  // x-ray draws above everything that shakes
+  const xrayLayer = new PIXI.Graphics();
+  xrayLayer.visible = false;
+  world.addChild(scenery.backdrop, gameLayer, fxLayer, xrayLayer);
   app.stage.addChild(world, scenery.overlay);
   scenery.layout(fieldWidth, fieldHeight, ui.field.resolution);
 
@@ -141,6 +150,13 @@ async function initGame() {
   let shipRecoil = 0;
   let emberClock = 0;
   let bossDamageClock = 0;
+
+  // pause, sound, x-ray
+  let paused = false;
+  let pausedAt = 0;
+  let lastTickSecond = null;
+  let xrayOn = ui.xrayFromUrl;
+  let xrayTextClock = 0;
 
   function randomBetween(min, max) {
     return min + Math.random() * (max - min);
@@ -231,6 +247,7 @@ async function initGame() {
     bullets.push(bullet);
 
     fx.muzzle(bullet.x, bullet.y, false);
+    audio.play('shot');
     shipRecoil = 1;
   }
 
@@ -358,6 +375,7 @@ async function initGame() {
     bossBullets.push(bullet);
 
     fx.muzzle(bullet.x, bullet.y, true);
+    audio.play('enemyShot');
   }
 
   // reason: 'win', or why the player lost: 'time', 'shots', 'hit'
@@ -371,7 +389,11 @@ async function initGame() {
     keys.ArrowRight = false;
 
     const summary = { reason, level: currentLevel, timeLeft, shotsLeft };
-    fx.later(END_SCREEN_DELAY[reason], () => ui.showEnd(summary));
+    audio.stopDrone(reason === 'win' ? 2 : 0.6);
+    fx.later(END_SCREEN_DELAY[reason], () => {
+      audio.play(reason === 'win' ? 'win' : 'lose');
+      ui.showEnd(summary);
+    });
   }
 
   function startLevel2() {
@@ -382,6 +404,8 @@ async function initGame() {
     resetLevelTimer();
     createBoss();
     ui.announce('Level 2', LEVEL_NAMES[2]);
+    audio.play('level');
+    audio.startDrone(2);
   }
 
   function circleHit(x1, y1, r1, x2, y2, r2) {
@@ -434,7 +458,12 @@ async function initGame() {
     if (bossHp <= 0) {
       // the gunship goes down with its shots: a chain of blasts, then the hull disappears
       clearBossBullets();
-      fx.explodeBoss(boss.x, boss.y, BOSS_RADIUS, asteroidTextures, () => {
+      for (let i = 0; i < 5; i += 1) {
+        fx.later(i * 150, () => audio.play('bossChain'));
+      }
+      fx.explodeBoss(boss.x, boss.y, BOSS_RADIUS, debrisTextures, () => {
+        audio.play('bossDown');
+        ui.vibrate([40, 30, 140]);
         if (boss) {
           boss.visible = false;
         }
@@ -501,6 +530,8 @@ async function initGame() {
             asteroids[j].hitRadius,
           )) {
             fx.burstAsteroid(asteroids[j].x, asteroids[j].y, asteroids[j].hitRadius, asteroids[j].texture);
+            audio.play('burst');
+            ui.vibrate(18);
             destroyPlayerBullet(i);
             destroyAsteroid(j);
             break;
@@ -517,7 +548,9 @@ async function initGame() {
           boss.y,
           boss.hitRadius,
         )) {
-          fx.hitBoss(bullets[i].x, bullets[i].y);
+          fx.hitBoss(bullets[i].x, bullets[i].y, debrisTextures);
+          audio.play('bossHit');
+          ui.vibrate(35);
           boss.flash = 1;
           destroyPlayerBullet(i);
           bossHp -= 1;
@@ -549,6 +582,7 @@ async function initGame() {
           PLAYER_BULLET_HALF_HEIGHT,
         )) {
           fx.clash(bossBullets[i].x, (bossBullets[i].y + bullets[j].y) / 2);
+          audio.play('clash');
           destroyBossBullet(i);
           destroyPlayerBullet(j);
           break;
@@ -567,6 +601,8 @@ async function initGame() {
       )) {
         destroyBossBullet(i);
         fx.explodeShip(ship.x, ship.y);
+        audio.play('shipDown');
+        ui.vibrate([60, 40, 160]);
         ship.visible = false;
         showEndMessage('hit');
         return;
@@ -588,6 +624,9 @@ async function initGame() {
     ui.setLevel(1, LEVEL_NAMES[1].toLowerCase());
     ui.showPlaying();
     ui.announce('Level 1', LEVEL_NAMES[1]);
+    audio.unlock();
+    audio.play('start');
+    audio.startDrone(1);
   }
 
   function restartGame() {
@@ -616,6 +655,89 @@ async function initGame() {
     ui.setLevel(1, LEVEL_NAMES[1].toLowerCase());
     ui.showPlaying();
     ui.announce('Level 1', LEVEL_NAMES[1]);
+    audio.unlock();
+    audio.play('start');
+    audio.startDrone(1);
+  }
+
+  // ----- pause: the clock, the scene and the sound all hold -----
+
+  function setPaused(value) {
+    if (value === paused || !gameStarted || gameEnded) {
+      return;
+    }
+
+    paused = value;
+    keys.ArrowLeft = false;
+    keys.ArrowRight = false;
+    if (paused) {
+      pausedAt = Date.now();
+      audio.suspend();
+      ui.showPause();
+    } else {
+      levelStartTime += Date.now() - pausedAt;
+      audio.resume();
+      ui.showPlaying();
+    }
+  }
+
+  function toggleSound() {
+    audio.unlock();
+    audio.toggle();
+    ui.setSound(audio.isEnabled());
+  }
+
+  function toggleXray() {
+    xrayOn = !xrayOn;
+    ui.setXray(xrayOn);
+    xrayLayer.visible = xrayOn;
+    if (!xrayOn) {
+      xrayLayer.clear();
+    }
+  }
+
+  // ----- x-ray: the hit areas the rules actually use, and a few numbers -----
+
+  function drawXray(deltaMS) {
+    const ours = { width: 1.5 / ui.field.scale, color: 0x7dffc8, alpha: 0.9 };
+    const theirs = { width: 1.5 / ui.field.scale, color: 0xff7a6a, alpha: 0.9 };
+
+    xrayLayer.clear();
+    for (const asteroid of asteroids) {
+      xrayLayer.circle(asteroid.x, asteroid.y, asteroid.hitRadius).stroke(ours);
+    }
+    if (boss && boss.visible) {
+      xrayLayer.circle(boss.x, boss.y, boss.hitRadius).stroke(theirs);
+      xrayLayer.moveTo(boss.x, boss.y + BOSS_RADIUS).lineTo(boss.x, fieldHeight).stroke({ ...theirs, alpha: 0.25 });
+    }
+    if (ship.visible) {
+      xrayLayer.rect(ship.x - SHIP_HIT_HALF_WIDTH, ship.y - SHIP_HIT_HALF_HEIGHT, SHIP_HIT_HALF_WIDTH * 2, SHIP_HIT_HALF_HEIGHT * 2).stroke(ours);
+    }
+    for (const bullet of bullets) {
+      xrayLayer.rect(bullet.x - PLAYER_BULLET_HALF_WIDTH, bullet.y - PLAYER_BULLET_HALF_HEIGHT, PLAYER_BULLET_HALF_WIDTH * 2, PLAYER_BULLET_HALF_HEIGHT * 2).stroke(ours);
+    }
+    for (const bullet of bossBullets) {
+      xrayLayer.rect(bullet.x - BOSS_BULLET_HALF_WIDTH, bullet.y - BOSS_BULLET_HALF_HEIGHT, BOSS_BULLET_HALF_WIDTH * 2, BOSS_BULLET_HALF_HEIGHT * 2).stroke(theirs);
+    }
+
+    xrayTextClock -= deltaMS;
+    if (xrayTextClock > 0) {
+      return;
+    }
+    xrayTextClock = 200;
+    const rows = [
+      `fps        ${Math.round(app.ticker.FPS)}`,
+      `field      ${fieldWidth}x${fieldHeight}, scale ${ui.field.scale.toFixed(2)}, res ${ui.field.resolution}`,
+      `asteroids  ${asteroids.length}/${ASTEROID_COUNT}`,
+      `bullets    ${bullets.length} ours, ${bossBullets.length} theirs`,
+      `particles  ${fx.count()}`,
+      `time left  ${timeLeft.toFixed(2)} s`,
+    ];
+    if (boss) {
+      const nextShot = Math.max(0, BOSS_SHOOT_INTERVAL - bossShootTimer).toFixed(0);
+      rows.push(`boss       hp ${bossHp}/${BOSS_MAX_HP}, ${bossIsMoving ? 'moving' : 'holding'}, fires in ${nextShot} ms`);
+    }
+    ui.setXrayText(rows.join('\n'));
   }
 
   function firePlayerShot() {
@@ -623,8 +745,13 @@ async function initGame() {
       return;
     }
 
+    if (paused) {
+      return;
+    }
+
     if (shotsLeft <= 0) {
       ui.denyShot();
+      audio.play('deny');
       return;
     }
 
@@ -745,8 +872,31 @@ async function initGame() {
   spawnRandomAsteroids();
 
   window.addEventListener('keydown', (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+
+    if (key === 'Escape' || key === 'p') {
+      if (!event.repeat) {
+        setPaused(!paused);
+      }
+      return;
+    }
+    if (key === 'm') {
+      if (!event.repeat) {
+        toggleSound();
+      }
+      return;
+    }
+    if (key === 'x') {
+      if (!event.repeat) {
+        toggleXray();
+      }
+      return;
+    }
+
     if (event.key === 'Enter' && !event.repeat) {
-      if (!gameStarted) {
+      if (paused) {
+        setPaused(false);
+      } else if (!gameStarted) {
         startGame();
       } else {
         restartGame();
@@ -762,7 +912,10 @@ async function initGame() {
       return;
     }
 
-    if (gameEnded) {
+    if (gameEnded || paused) {
+      if (event.key === ' ') {
+        event.preventDefault();
+      }
       return;
     }
 
@@ -792,9 +945,24 @@ async function initGame() {
 
   ui.onStart(startGame);
   ui.onRestart(restartGame);
+  ui.onResume(() => setPaused(false));
+  ui.onPauseButton(() => setPaused(true));
+  ui.onSoundButton(toggleSound);
+
+  // a hidden tab pauses the level, so the clock does not run out behind the player's back
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      setPaused(true);
+    }
+  });
+
+  if (xrayOn) {
+    ui.setXray(true);
+    xrayLayer.visible = true;
+  }
   ui.bindPad({
-    onLeft: (down) => { keys.ArrowLeft = down && gameStarted && !gameEnded; },
-    onRight: (down) => { keys.ArrowRight = down && gameStarted && !gameEnded; },
+    onLeft: (down) => { keys.ArrowLeft = down && gameStarted && !gameEnded && !paused; },
+    onRight: (down) => { keys.ArrowRight = down && gameStarted && !gameEnded && !paused; },
     onFire: firePlayerShot,
   });
 
@@ -803,7 +971,14 @@ async function initGame() {
   app.ticker.add((ticker) => {
     const delta = ticker.deltaTime;
 
+    if (paused) {
+      return;
+    }
+
     animateScene(delta, ticker.deltaMS);
+    if (xrayOn) {
+      drawXray(ticker.deltaMS);
+    }
 
     if (!gameStarted) {
       return;
@@ -817,6 +992,13 @@ async function initGame() {
     const elapsedSec = (Date.now() - levelStartTime) / 1000;
     timeLeft = Math.max(0, GAME_TIME_SEC - elapsedSec);
     ui.setTime(timeLeft);
+
+    // the last ten seconds tick
+    const second = Math.ceil(timeLeft);
+    if (second <= 10 && second > 0 && second !== lastTickSecond) {
+      lastTickSecond = second;
+      audio.play('tick');
+    }
 
     let targetAngle = 0;
 
@@ -857,6 +1039,9 @@ async function initGame() {
       snapshot: () => ({
         started: gameStarted,
         ended: gameEnded,
+        paused,
+        sound: audio.isEnabled(),
+        xray: xrayOn,
         level: currentLevel,
         timeLeft,
         shotsLeft,

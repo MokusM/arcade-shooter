@@ -52,6 +52,9 @@
           <p class="controls controls--keys">
             <span><kbd>←</kbd><kbd>→</kbd> move</span>
             <span><kbd>Space</kbd> shoot</span>
+            <span><kbd>Esc</kbd> pause</span>
+            <span><kbd>M</kbd> sound</span>
+            <span><kbd>X</kbd> x-ray</span>
           </p>
           <p class="controls controls--touch">
             <span><kbd>◀</kbd><kbd>▶</kbd> move</span>
@@ -72,6 +75,31 @@
           <p class="hint">or press Enter</p>
         </div>
       </section>
+
+      <section class="screen screen--pause" id="screenPause" aria-labelledby="pauseTitle">
+        <div class="screen__body">
+          <p class="kicker">Paused</p>
+          <h1 class="title" id="pauseTitle">Hold on</h1>
+          <p class="lede">The clock is stopped.</p>
+          <button class="btn" id="btnResume" type="button">Resume</button>
+          <p class="hint">or press Esc</p>
+        </div>
+      </section>
+
+      <div class="corner" id="corner">
+        <button class="corner__btn" id="btnPause" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
+        </button>
+        <button class="corner__btn" id="btnSound" type="button" aria-label="Sound" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
+            <path class="corner__wave" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 7a7 7 0 0 1 0 10" />
+            <path class="corner__mute" d="m15.5 9.5 5 5m0-5-5 5" />
+          </svg>
+        </button>
+      </div>
+
+      <aside class="xray" id="xray" aria-hidden="true"></aside>
 
       <p class="loading" id="loading">Loading</p>
     </div>

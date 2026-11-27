@@ -95,6 +95,7 @@ body {
 }
 
 .game[data-state='playing'] .hud,
+.game[data-state='paused'] .hud,
 .game[data-state='ended'] .hud { opacity: 1; }
 
 .hud__cell {
@@ -437,6 +438,7 @@ kbd {
 
 /* rack focus: the scene is soft behind the title and end cards and snaps sharp when a level starts */
 .game[data-state='title'] .stage__canvas,
+.game[data-state='paused'] .stage__canvas,
 .game[data-state='ended'] .stage__canvas { filter: blur(calc(var(--u) * 5)); }
 
 /* ---------- portrait playfield (540 x 960 units) ---------- */
@@ -577,4 +579,107 @@ kbd {
   .loading { animation: none; }
   .screen__body { transition: none; }
   .stage__canvas { transition: opacity 0.8s ease; }
+}
+
+/* ---------- corner buttons: pause and sound ---------- */
+
+.corner {
+  display: flex;
+  align-self: center;
+  gap: max(2px, calc(var(--u) * 4));
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+
+.game:not([data-state='loading']) .corner {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.4s ease;
+}
+
+.corner__btn {
+  display: grid;
+  place-items: center;
+  width: max(30px, calc(var(--u) * 38));
+  height: max(30px, calc(var(--u) * 38));
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--ink-dim);
+  background: rgba(3, 4, 7, 0.35);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.corner__btn:hover,
+.corner__btn:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink-faint);
+  outline: none;
+}
+
+.corner__btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.corner__mute { display: none; }
+.corner__btn[aria-pressed='false'] .corner__wave { display: none; }
+.corner__btn[aria-pressed='false'] .corner__mute { display: inline; }
+
+.hud .corner { margin-left: calc(var(--u) * 10); }
+.pad .corner { flex-direction: column; gap: 6px; }
+.pad .corner__btn { width: 44px; height: 33px; border-color: var(--ink-faint); }
+
+/* a landscape phone has little room in the HUD: the shots label goes */
+.game[data-pad='overlay'] .hud__shots .hud__label { display: none; }
+
+/* pause only makes sense while a level runs */
+.game:not([data-state='playing']) #btnPause { display: none; }
+
+/* ---------- x-ray: hit areas and numbers ---------- */
+
+.xray {
+  position: absolute;
+  left: calc(var(--u) * 24);
+  bottom: calc(var(--u) * 20);
+  z-index: 4;
+  display: none;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 1px solid rgba(120, 255, 200, 0.55);
+  font: 400 11px / 1.6 var(--mono);
+  letter-spacing: 0.02em;
+  white-space: pre;
+  color: rgba(160, 255, 215, 0.9);
+  background: rgba(2, 10, 8, 0.55);
+  pointer-events: none;
+}
+
+.game[data-xray='true'] .xray { display: block; }
+.game[data-pad='overlay'][data-xray='true'] .xray { bottom: calc(var(--u) * 20 + 100px); }
+
+/* ---------- embedded in another page (?embed) ---------- */
+
+.game[data-embed='true'] { padding: 0; }
+.game[data-embed='true'] .stage { box-shadow: none; }
+html.is-embed,
+html.is-embed body { background: transparent; }
+
+/* the HUD is hidden on the title card: so are its buttons */
+.game[data-state='title'] .hud .corner { pointer-events: none; }
+
+/* very narrow phones: slightly smaller pad buttons, so the bar never crowds */
+@media (max-width: 360px) {
+  .pad { padding: 0 12px; }
+  .pad__group { gap: 8px; }
+  .pad__btn { width: 62px; height: 66px; }
+  .pad__btn--fire { width: 92px; }
+  .pad .corner__btn { width: 40px; height: 30px; }
 }

@@ -34,6 +34,22 @@ export function createUi({ landscape, portrait, rules }) {
   const screenEnd = document.getElementById('screenEnd');
   const btnStart = document.getElementById('btnStart');
   const btnAgain = document.getElementById('btnAgain');
+  const screenPause = document.getElementById('screenPause');
+  const btnResume = document.getElementById('btnResume');
+  const btnPause = document.getElementById('btnPause');
+  const btnSound = document.getElementById('btnSound');
+  const xrayPanel = document.getElementById('xray');
+  const corner = document.getElementById('corner');
+  const hudShotsCell = document.querySelector('.hud__shots');
+  const pad = document.getElementById('pad');
+  const padFire = document.getElementById('padFire');
+  const query = new URLSearchParams(window.location.search);
+  const embedded = query.has('embed');
+
+  if (embedded) {
+    game.dataset.embed = 'true';
+    document.documentElement.classList.add('is-embed');
+  }
 
   let touch = detectTouch();
   const field = { width: landscape.width, height: landscape.height, scale: 1, resolution: 1, portrait: false };
@@ -76,6 +92,14 @@ export function createUi({ landscape, portrait, rules }) {
     let resolution = Math.min(MAX_RESOLUTION, Math.max(1, dpr * scale));
     resolution = Math.min(resolution, MAX_BACKING_WIDTH / size.width);
     resolution = Math.round(resolution * 100) / 100;
+
+    if (padMode === 'bar') {
+      if (corner.parentElement !== pad) {
+        pad.insertBefore(corner, padFire);
+      }
+    } else if (corner.parentElement !== hudShotsCell) {
+      hudShotsCell.appendChild(corner);
+    }
 
     game.dataset.orient = isPortrait ? 'portrait' : 'landscape';
     game.dataset.pad = padMode;
@@ -164,6 +188,7 @@ export function createUi({ landscape, portrait, rules }) {
 
   function setState(state) {
     game.dataset.state = state;
+    notifyParent(state);
   }
 
   function showTitle() {
@@ -179,6 +204,7 @@ export function createUi({ landscape, portrait, rules }) {
     setState('playing');
     screenTitle.classList.remove('is-on');
     screenEnd.classList.remove('is-on');
+    screenPause.classList.remove('is-on');
     if (document.activeElement && document.activeElement !== document.body) {
       document.activeElement.blur();
     }
@@ -211,6 +237,41 @@ export function createUi({ landscape, portrait, rules }) {
     endShownAt = performance.now();
     if (!touch) {
       btnAgain.focus({ preventScroll: true });
+    }
+  }
+
+  function showPause() {
+    setState('paused');
+    screenPause.classList.add('is-on');
+    if (!touch) {
+      btnResume.focus({ preventScroll: true });
+    }
+  }
+
+  // ----- sound button, x-ray panel, vibration -----
+  function setSound(on) {
+    btnSound.setAttribute('aria-pressed', String(on));
+    btnSound.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+  }
+
+  function setXray(on) {
+    game.dataset.xray = String(on);
+  }
+
+  function setXrayText(text) {
+    xrayPanel.textContent = text;
+  }
+
+  function vibrate(pattern) {
+    if (touch && navigator.vibrate) {
+      navigator.vibrate(pattern);
+    }
+  }
+
+  // tell the page around an embedded game what is going on
+  function notifyParent(state) {
+    if (embedded && window.parent !== window) {
+      window.parent.postMessage({ source: 'arcade-shooter', state }, '*');
     }
   }
 
@@ -273,5 +334,16 @@ export function createUi({ landscape, portrait, rules }) {
     onStart: (handler) => btnStart.addEventListener('click', handler),
     onRestart: (handler) => btnAgain.addEventListener('click', handler),
     bindPad,
+    showPause,
+    setSound,
+    setXray,
+    setXrayText,
+    vibrate,
+    notifyParent,
+    embedded,
+    xrayFromUrl: query.has('xray'),
+    onResume: (handler) => btnResume.addEventListener('click', handler),
+    onPauseButton: (handler) => btnPause.addEventListener('click', handler),
+    onSoundButton: (handler) => btnSound.addEventListener('click', handler),
   };
 }
