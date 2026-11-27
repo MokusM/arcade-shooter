@@ -1,33 +1,95 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
   <title>Arcade Shooter</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: rgb(0, 0, 0);
-     
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    #app {
-      width: 1280px;
-      height: 720px;
-       box-shadow: 0 0 250px rgba(255, 255, 255, 0.4); 
-    }
-
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;1,300&family=Jost:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap"
+  />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div id="app"></div>
+  <main class="game" id="game" data-state="loading" data-orient="landscape" data-pad="none">
+    <div class="stage" id="stage">
+      <div class="stage__canvas" id="app"></div>
+
+      <header class="hud" id="hud">
+        <div class="hud__cell hud__level">
+          <span class="hud__label">Level</span>
+          <span class="hud__num"><b id="hudLevel">1</b><i id="hudLevelCount">/2</i></span>
+          <em class="hud__caption" id="hudCaption">asteroid field</em>
+        </div>
+        <div class="hud__cell hud__time">
+          <span class="hud__label">Time</span>
+          <b class="hud__clock" id="hudTime">1:00</b>
+        </div>
+        <div class="hud__cell hud__shots">
+          <span class="hud__label">Shots</span>
+          <span class="hud__pips" id="hudPips" aria-hidden="true"></span>
+          <b class="hud__count" id="hudShots">10</b>
+        </div>
+      </header>
+
+      <p class="announce" id="announce" aria-live="polite"><small></small><span></span></p>
+
+      <section class="screen screen--title" id="screenTitle" aria-labelledby="titleHeading">
+        <div class="screen__body">
+          <p class="kicker">PixiJS · two levels</p>
+          <h1 class="title" id="titleHeading"><span>Arcade</span> <span>Shooter</span></h1>
+          <p class="lede">Clear the asteroid field, then bring down the gunship.</p>
+          <ul class="facts">
+            <li><b id="factAsteroids">8</b> asteroids</li>
+            <li><b id="factBossHp">4</b> hits to down the boss</li>
+            <li><b id="factTime">60</b> seconds a level</li>
+            <li><b id="factShots">10</b> shots a level</li>
+          </ul>
+          <p class="controls controls--keys">
+            <span><kbd>←</kbd><kbd>→</kbd> move</span>
+            <span><kbd>Space</kbd> shoot</span>
+          </p>
+          <p class="controls controls--touch">
+            <span><kbd>◀</kbd><kbd>▶</kbd> move</span>
+            <span><kbd>Fire</kbd> shoot</span>
+          </p>
+          <button class="btn" id="btnStart" type="button">Start</button>
+          <p class="hint">or press Enter</p>
+        </div>
+      </section>
+
+      <section class="screen screen--end" id="screenEnd" aria-labelledby="endTitle">
+        <div class="screen__body">
+          <p class="kicker" id="endKicker">Mission failed</p>
+          <h1 class="title" id="endTitle">You lose</h1>
+          <p class="lede" id="endLine">Out of time.</p>
+          <ul class="facts" id="endFacts"></ul>
+          <button class="btn" id="btnAgain" type="button">Play again</button>
+          <p class="hint">or press Enter</p>
+        </div>
+      </section>
+
+      <p class="loading" id="loading">Loading</p>
+    </div>
+
+    <div class="pad" id="pad" aria-label="Touch controls">
+      <div class="pad__group">
+        <button class="pad__btn" id="padLeft" type="button" aria-label="Move left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg>
+        </button>
+        <button class="pad__btn" id="padRight" type="button" aria-label="Move right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg>
+        </button>
+      </div>
+      <button class="pad__btn pad__btn--fire" id="padFire" type="button">Fire</button>
+    </div>
+  </main>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/8.13.2/pixi.min.js"></script>
-  <script src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

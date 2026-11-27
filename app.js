@@ -1,20 +1,29 @@
-async function initGame() { 
-  const CANVAS_WIDTH = 1280;
-  const CANVAS_HEIGHT = 720;
+import { createFx, createScenery, COLORS } from './fx.js';
+import { createUi } from './ui.js';
+
+async function initGame() {
+  // The playfield has a fixed size in its own units and is scaled to the window.
+  // A narrow, tall window gets the portrait field.
+  const FIELD_LANDSCAPE = { width: 1280, height: 720 };
+  const FIELD_PORTRAIT = { width: 540, height: 960 };
+  const LEVEL_COUNT = 2;
   const SHIP_TEXTURE_PATH = './assets/ship.png';
   const BG_TEXTURE_PATH = './assets/bg.jpg';
+  const BOSS_TEXTURE_PATH = './assets/boss.webp';
+  const ASTEROID_TEXTURE_PATHS = [1, 2, 3, 4].map((n) => `./assets/asteroid-${n}.webp`);
   const SHIP_DISPLAY_SIZE = 85;
   const SHIP_MAX_TILT = 18;
   const SHIP_TILT_LERP = 0.2;
   const SHIP_SPEED = 5;
   const SHIP_HIT_HALF_WIDTH = 30;
   const SHIP_HIT_HALF_HEIGHT = 30;
-  const SHIP_BOUND_MARGIN = SHIP_DISPLAY_SIZE/2 + 5;
+  const SHIP_BOUND_MARGIN = SHIP_DISPLAY_SIZE / 2 + 5;
+  const SHIP_BOTTOM_OFFSET = 80;
   const PLAYER_BULLET_HALF_WIDTH = 3;
   const PLAYER_BULLET_HALF_HEIGHT = 8;
   const BOSS_BULLET_HALF_WIDTH = 4;
   const BOSS_BULLET_HALF_HEIGHT = 8;
-  const BULLET_SPEED = 12;  
+  const BULLET_SPEED = 12;
   const MAX_SHOTS = 10;
   const GAME_TIME_SEC = 60;
   const ASTEROID_COUNT = 8;
@@ -28,63 +37,80 @@ async function initGame() {
   const BOSS_IDLE_TIME = 2000;
   const BOSS_MOVE_TIME = 2000;
   const BOSS_HP_BAR_WIDTH = 100;
+  const BOSS_Y = 160;
+
+  // Presentation only: none of these touch the rules above.
+  const SHIP_ENGINES = [{ x: -14, y: 37 }, { x: 14, y: 37 }];
+  const ASTEROID_SPRITE_SCALE = 2.2; // sprite size per unit of hit radius: the rock's body covers the hit circle
+  const ASTEROID_MAX_TILT = 0.5; // the rocks are lit from the upper left, so they only lean a little
+  const BOSS_SPRITE_ANCHOR = { x: 0.5013, y: 0.4667 }; // the reactor eye, centre of the hit circle
+  const BOSS_SPRITE_DISC_PX = 466.5; // width of the armoured disc in boss.webp
+  const BOSS_HP_SEGMENT_GAP = 4;
+  const END_SCREEN_DELAY = { win: 1900, hit: 1100, time: 500, shots: 500 };
+  const LEVEL_NAMES = { 1: 'Asteroid field', 2: 'The gunship' };
+
+  const ui = createUi({
+    landscape: FIELD_LANDSCAPE,
+    portrait: FIELD_PORTRAIT,
+    rules: { levels: LEVEL_COUNT, asteroids: ASTEROID_COUNT, bossHp: BOSS_MAX_HP, timeSec: GAME_TIME_SEC, shots: MAX_SHOTS },
+  });
+
+  let fieldWidth = ui.field.width;
+  let fieldHeight = ui.field.height;
 
   const app = new PIXI.Application();
   await app.init({
     backgroundColor: 0x000000,
     antialias: true,
-    width: CANVAS_WIDTH,
-    height: CANVAS_HEIGHT,
-    autoDensity: true,
+    width: fieldWidth,
+    height: fieldHeight,
+    resolution: ui.field.resolution,
+    autoDensity: false,
   });
 
   app.canvas.style.display = 'block';
   document.getElementById('app').appendChild(app.canvas);
 
-  app.stage.sortableChildren = true;
-
-  await PIXI.Assets.load([SHIP_TEXTURE_PATH, BG_TEXTURE_PATH]);
+  await PIXI.Assets.load([SHIP_TEXTURE_PATH, BG_TEXTURE_PATH, BOSS_TEXTURE_PATH, ...ASTEROID_TEXTURE_PATHS]);
   const shipTexture = PIXI.Assets.get(SHIP_TEXTURE_PATH);
   const bgTexture = PIXI.Assets.get(BG_TEXTURE_PATH);
+  const bossTexture = PIXI.Assets.get(BOSS_TEXTURE_PATH);
+  const asteroidTextures = ASTEROID_TEXTURE_PATHS.map((path) => PIXI.Assets.get(path));
 
-  const background = new PIXI.Sprite(bgTexture);
-  background.width = CANVAS_WIDTH;
-  background.height = CANVAS_HEIGHT;
-  background.zIndex = 0;
-  app.stage.addChild(background);
+  // Scene graph: `world` is what the camera shakes; vignette and grain sit on the lens above it.
+  const world = new PIXI.Container();
+  const gameLayer = new PIXI.Container();
+  const fxLayer = new PIXI.Container();
+  gameLayer.sortableChildren = true;
 
-  const hudStyle = new PIXI.TextStyle({
-    fill: '#ffffff',
-    fontSize: 20,
-    fontFamily: 'Arial',
+  const fx = createFx({ world, layer: fxLayer });
+  const scenery = createScenery({ bgTexture, textures: fx.textures });
+
+  world.addChild(scenery.backdrop, gameLayer, fxLayer);
+  app.stage.addChild(world, scenery.overlay);
+  scenery.layout(fieldWidth, fieldHeight, ui.field.resolution);
+
+  const ship = new PIXI.Container();
+  const shipBody = new PIXI.Container();
+  const shipSprite = new PIXI.Sprite(shipTexture);
+  shipSprite.anchor.set(0.5);
+  shipSprite.width = SHIP_DISPLAY_SIZE;
+  shipSprite.height = SHIP_DISPLAY_SIZE;
+  const shipFlames = SHIP_ENGINES.map((engine) => {
+    const flame = new PIXI.Sprite(fx.textures.glow);
+    flame.anchor.set(0.5, 0.25);
+    flame.position.set(engine.x, engine.y);
+    flame.tint = COLORS.engine;
+    flame.blendMode = 'add';
+    shipBody.addChild(flame);
+    return flame;
   });
-
-  const levelText = new PIXI.Text('Level: 1', hudStyle);
-  levelText.x = 16;
-  levelText.y = 16;
-  levelText.zIndex = 100;
-  app.stage.addChild(levelText);
-
-  const timerText = new PIXI.Text(`Time: ${GAME_TIME_SEC}`, hudStyle);
-  timerText.x = 16;
-  timerText.y = 44;
-  timerText.zIndex = 100;
-  app.stage.addChild(timerText);
-
-  const shotsText = new PIXI.Text(`Shots: ${MAX_SHOTS}`, hudStyle);
-  shotsText.x = 16;
-  shotsText.y = 72;
-  shotsText.zIndex = 100;
-  app.stage.addChild(shotsText);
-
-  const ship = new PIXI.Sprite(shipTexture);
-  ship.anchor.set(0.5);
-  ship.width = SHIP_DISPLAY_SIZE;
-  ship.height = SHIP_DISPLAY_SIZE;
-  ship.x = CANVAS_WIDTH / 2;
-  ship.y = CANVAS_HEIGHT - 80;
+  shipBody.addChild(shipSprite);
+  ship.addChild(shipBody);
+  ship.x = fieldWidth / 2;
+  ship.y = fieldHeight - SHIP_BOTTOM_OFFSET;
   ship.zIndex = 20;
-  app.stage.addChild(ship);
+  gameLayer.addChild(ship);
 
   const keys = {
     ArrowLeft: false,
@@ -98,17 +124,23 @@ async function initGame() {
   let currentLevel = 1;
   let shotsLeft = MAX_SHOTS;
   let timeLeft = GAME_TIME_SEC;
+  let gameStarted = false;
   let gameEnded = false;
   let levelStartTime = Date.now();
 
   let boss = null;
   let bossHp = BOSS_MAX_HP;
-  let bossHpBarBg = null;
-  let bossHpBarFill = null;
+  let bossHpBar = null;
   let bossShootTimer = 0;
   let bossStateTimer = 0;
   let bossIsMoving = false;
   let bossMoveDirection = 1;
+
+  // animation state, no effect on the rules
+  let sceneTime = 0;
+  let shipRecoil = 0;
+  let emberClock = 0;
+  let bossDamageClock = 0;
 
   function randomBetween(min, max) {
     return min + Math.random() * (max - min);
@@ -117,39 +149,47 @@ async function initGame() {
   function resetLevelTimer() {
     levelStartTime = Date.now();
     timeLeft = GAME_TIME_SEC;
-    timerText.text = `Time: ${GAME_TIME_SEC}`;
+    ui.setTime(timeLeft);
   }
 
   function resetShots() {
     shotsLeft = MAX_SHOTS;
-    shotsText.text = `Shots: ${shotsLeft}`;
+    ui.setShots(shotsLeft);
   }
 
   function clearPlayerBullets() {
     for (let i = bullets.length - 1; i >= 0; i -= 1) {
-      app.stage.removeChild(bullets[i]);
-      bullets[i].destroy();
-      bullets.splice(i, 1);
+      destroyPlayerBullet(i);
     }
   }
 
   function clearBossBullets() {
     for (let i = bossBullets.length - 1; i >= 0; i -= 1) {
-      app.stage.removeChild(bossBullets[i]);
-      bossBullets[i].destroy();
-      bossBullets.splice(i, 1);
+      destroyBossBullet(i);
     }
   }
 
   function createAsteroid(x, y, radius) {
-    const asteroid = new PIXI.Graphics()
-      .circle(0, 0, radius)
-      .fill(0x888888);
+    const index = asteroids.length;
+    const asteroid = new PIXI.Sprite(asteroidTextures[index % asteroidTextures.length]);
+    asteroid.anchor.set(0.5);
+    asteroid.width = radius * ASTEROID_SPRITE_SCALE;
+    asteroid.height = radius * ASTEROID_SPRITE_SCALE;
     asteroid.x = x;
     asteroid.y = y;
     asteroid.hitRadius = radius;
     asteroid.zIndex = 10;
-    app.stage.addChild(asteroid);
+
+    // each rock leans its own way, sways slowly and fades in one after another
+    asteroid.baseScale = asteroid.scale.x;
+    asteroid.baseRotation = randomBetween(-ASTEROID_MAX_TILT, ASTEROID_MAX_TILT);
+    asteroid.swaySpeed = randomBetween(0.0004, 0.0009);
+    asteroid.swayPhase = randomBetween(0, Math.PI * 2);
+    asteroid.appear = -index * 0.14;
+    asteroid.rotation = asteroid.baseRotation;
+    asteroid.alpha = 0;
+
+    gameLayer.addChild(asteroid);
     asteroids.push(asteroid);
   }
 
@@ -160,8 +200,8 @@ async function initGame() {
       attempts += 1;
 
       const radius = Math.round(randomBetween(ASTEROID_MIN_RADIUS, ASTEROID_MAX_RADIUS));
-      const x = randomBetween(radius + 20, CANVAS_WIDTH - radius - 20);
-      const y = randomBetween(radius + 60, CANVAS_HEIGHT * 0.55);
+      const x = randomBetween(radius + 20, fieldWidth - radius - 20);
+      const y = randomBetween(radius + 60, fieldHeight * 0.55);
 
       let overlaps = false;
       for (const asteroid of asteroids) {
@@ -182,84 +222,126 @@ async function initGame() {
   }
 
   function createPlayerBullet() {
-    const bullet = new PIXI.Graphics()
-      .rect(-3, -8, 6, 16)
-      .fill(0xffff00);
+    const bullet = fx.makeTracer(false);
 
     bullet.x = ship.x;
     bullet.y = ship.y - SHIP_DISPLAY_SIZE / 2 + 5;
     bullet.zIndex = 15;
-    app.stage.addChild(bullet);
+    gameLayer.addChild(bullet);
     bullets.push(bullet);
+
+    fx.muzzle(bullet.x, bullet.y, false);
+    shipRecoil = 1;
   }
 
   function destroyPlayerBullet(index) {
     const bullet = bullets[index];
-    app.stage.removeChild(bullet);
-    bullet.destroy();
+    gameLayer.removeChild(bullet);
+    bullet.destroy({ children: true });
     bullets.splice(index, 1);
   }
 
   function destroyBossBullet(index) {
     const bullet = bossBullets[index];
-    app.stage.removeChild(bullet);
-    bullet.destroy();
+    gameLayer.removeChild(bullet);
+    bullet.destroy({ children: true });
     bossBullets.splice(index, 1);
   }
 
   function destroyAsteroid(index) {
     const asteroid = asteroids[index];
-    app.stage.removeChild(asteroid);
+    gameLayer.removeChild(asteroid);
     asteroid.destroy();
     asteroids.splice(index, 1);
   }
 
   function createBoss() {
-    boss = new PIXI.Graphics()
-      .circle(0, 0, BOSS_RADIUS)
-      .fill(0xcc2222);
-    boss.x = CANVAS_WIDTH / 2;
-    boss.y = 160;
+    const scale = (BOSS_RADIUS * 2) / BOSS_SPRITE_DISC_PX;
+
+    const hull = new PIXI.Sprite(bossTexture);
+    hull.anchor.set(BOSS_SPRITE_ANCHOR.x, BOSS_SPRITE_ANCHOR.y);
+    hull.scale.set(scale);
+
+    // an additive copy of the hull, shown for a moment when a shot lands
+    const hitFlash = new PIXI.Sprite(bossTexture);
+    hitFlash.anchor.set(BOSS_SPRITE_ANCHOR.x, BOSS_SPRITE_ANCHOR.y);
+    hitFlash.scale.set(scale);
+    hitFlash.tint = 0xffc4ac;
+    hitFlash.blendMode = 'add';
+    hitFlash.alpha = 0;
+
+    // the reactor eye swells while the next shot charges
+    const eye = new PIXI.Sprite(fx.textures.glow);
+    eye.anchor.set(0.5);
+    eye.tint = 0xff3a24;
+    eye.blendMode = 'add';
+
+    const body = new PIXI.Container();
+    body.addChild(hull, eye, hitFlash);
+
+    boss = new PIXI.Container();
+    boss.addChild(body);
+    boss.body = body;
+    boss.eye = eye;
+    boss.hitFlash = hitFlash;
+    boss.flash = 0;
+    boss.appear = 0;
+    boss.alpha = 0;
+    boss.x = fieldWidth / 2;
+    boss.y = BOSS_Y;
     boss.hitRadius = BOSS_RADIUS;
     boss.zIndex = 10;
-    app.stage.addChild(boss);
+    gameLayer.addChild(boss);
 
     bossHp = BOSS_MAX_HP;
-    bossHpBarBg = new PIXI.Graphics()
-      .rect(0, 0, BOSS_HP_BAR_WIDTH, 10)
-      .fill(0x444444);
-    bossHpBarFill = new PIXI.Graphics()
-      .rect(0, 0, BOSS_HP_BAR_WIDTH, 10)
-      .fill(0x22ff22);
-    bossHpBarBg.zIndex = 11;
-    bossHpBarFill.zIndex = 12;
-    app.stage.addChild(bossHpBarBg);
-    app.stage.addChild(bossHpBarFill);
+    bossHpBar = new PIXI.Graphics();
+    bossHpBar.zIndex = 12;
+    gameLayer.addChild(bossHpBar);
 
     bossShootTimer = 0;
     bossStateTimer = 0;
     bossIsMoving = false;
     bossMoveDirection = 1;
+    drawBossHpBar();
     updateBossHpBar();
   }
 
-  function updateBossHpBar() {
-    if (!boss || !bossHpBarBg || !bossHpBarFill) {
+  function destroyBoss() {
+    if (boss) {
+      gameLayer.removeChild(boss);
+      boss.destroy({ children: true });
+      boss = null;
+    }
+    if (bossHpBar) {
+      gameLayer.removeChild(bossHpBar);
+      bossHpBar.destroy();
+      bossHpBar = null;
+    }
+  }
+
+  // One segment per hit point.
+  function drawBossHpBar() {
+    if (!bossHpBar) {
       return;
     }
 
-    const fillWidth = (bossHp / BOSS_MAX_HP) * BOSS_HP_BAR_WIDTH;
-    const barX = boss.x - BOSS_HP_BAR_WIDTH / 2;
-    const barY = boss.y - BOSS_RADIUS - 24;
+    const segmentWidth = (BOSS_HP_BAR_WIDTH - BOSS_HP_SEGMENT_GAP * (BOSS_MAX_HP - 1)) / BOSS_MAX_HP;
 
-    bossHpBarFill.clear()
-      .rect(0, 0, fillWidth, 10)
-      .fill(0x22ff22);
+    bossHpBar.clear();
+    for (let i = 0; i < BOSS_MAX_HP; i += 1) {
+      bossHpBar
+        .rect(i * (segmentWidth + BOSS_HP_SEGMENT_GAP), 0, segmentWidth, 5)
+        .fill(i < bossHp ? { color: COLORS.enemy } : { color: 0xece5d6, alpha: 0.2 });
+    }
+  }
 
-    bossHpBarBg.x = barX;
-    bossHpBarBg.y = barY;
-    bossHpBarFill.x = barX;
-    bossHpBarFill.y = barY;
+  function updateBossHpBar() {
+    if (!boss || !bossHpBar) {
+      return;
+    }
+
+    bossHpBar.x = boss.x - BOSS_HP_BAR_WIDTH / 2;
+    bossHpBar.y = boss.y - BOSS_RADIUS - 24;
   }
 
   function createBossBullet() {
@@ -267,40 +349,39 @@ async function initGame() {
       return;
     }
 
-    const bullet = new PIXI.Graphics()
-      .rect(-4, -8, 8, 16)
-      .fill(0xff4444);
+    const bullet = fx.makeTracer(true);
 
     bullet.x = boss.x;
     bullet.y = boss.y + BOSS_RADIUS;
     bullet.zIndex = 15;
-    app.stage.addChild(bullet);
+    gameLayer.addChild(bullet);
     bossBullets.push(bullet);
+
+    fx.muzzle(bullet.x, bullet.y, true);
   }
 
-  function showEndMessage(message) {
-    gameEnded = true;
+  // reason: 'win', or why the player lost: 'time', 'shots', 'hit'
+  function showEndMessage(reason) {
+    if (gameEnded) {
+      return;
+    }
 
-    const endText = new PIXI.Text(message, {
-      fill: '#ffffff',
-      fontSize: 72,
-      fontFamily: 'Arial',
-      fontWeight: 'bold',
-    });
-    endText.anchor.set(0.5);
-    endText.x = CANVAS_WIDTH / 2;
-    endText.y = CANVAS_HEIGHT / 2;
-    endText.zIndex = 200;
-    app.stage.addChild(endText);
+    gameEnded = true;
+    keys.ArrowLeft = false;
+    keys.ArrowRight = false;
+
+    const summary = { reason, level: currentLevel, timeLeft, shotsLeft };
+    fx.later(END_SCREEN_DELAY[reason], () => ui.showEnd(summary));
   }
 
   function startLevel2() {
     currentLevel = 2;
-    levelText.text = 'Level: 2';
+    ui.setLevel(2, LEVEL_NAMES[2].toLowerCase());
     clearPlayerBullets();
     resetShots();
     resetLevelTimer();
     createBoss();
+    ui.announce('Level 2', LEVEL_NAMES[2]);
   }
 
   function circleHit(x1, y1, r1, x2, y2, r2) {
@@ -325,12 +406,12 @@ async function initGame() {
     }
 
     if (timeLeft <= 0) {
-      showEndMessage('YOU LOSE');
+      showEndMessage('time');
       return;
     }
 
     if (shotsLeft === 0 && bullets.length === 0) {
-      showEndMessage('YOU LOSE');
+      showEndMessage('shots');
     }
   }
 
@@ -340,18 +421,28 @@ async function initGame() {
     }
 
     if (timeLeft <= 0) {
-      showEndMessage('YOU LOSE');
+      showEndMessage('time');
       return;
     }
 
     if (shotsLeft === 0 && bullets.length === 0) {
-      showEndMessage('YOU LOSE');
+      showEndMessage('shots');
     }
   }
 
   function checkLevel2Win() {
     if (bossHp <= 0) {
-      showEndMessage('YOU WIN');
+      // the gunship goes down with its shots: a chain of blasts, then the hull disappears
+      clearBossBullets();
+      fx.explodeBoss(boss.x, boss.y, BOSS_RADIUS, asteroidTextures, () => {
+        if (boss) {
+          boss.visible = false;
+        }
+      });
+      if (bossHpBar) {
+        bossHpBar.visible = false;
+      }
+      showEndMessage('win');
     }
   }
 
@@ -369,7 +460,7 @@ async function initGame() {
       boss.x += BOSS_SPEED * bossMoveDirection * delta;
 
       const leftLimit = BOSS_RADIUS + 20;
-      const rightLimit = CANVAS_WIDTH - BOSS_RADIUS - 20;
+      const rightLimit = fieldWidth - BOSS_RADIUS - 20;
 
       if (boss.x <= leftLimit) {
         boss.x = leftLimit;
@@ -409,6 +500,7 @@ async function initGame() {
             asteroids[j].y,
             asteroids[j].hitRadius,
           )) {
+            fx.burstAsteroid(asteroids[j].x, asteroids[j].y, asteroids[j].hitRadius, asteroids[j].texture);
             destroyPlayerBullet(i);
             destroyAsteroid(j);
             break;
@@ -425,8 +517,11 @@ async function initGame() {
           boss.y,
           boss.hitRadius,
         )) {
+          fx.hitBoss(bullets[i].x, bullets[i].y);
+          boss.flash = 1;
           destroyPlayerBullet(i);
           bossHp -= 1;
+          drawBossHpBar();
           updateBossHpBar();
         }
       }
@@ -437,7 +532,7 @@ async function initGame() {
     for (let i = bossBullets.length - 1; i >= 0; i -= 1) {
       bossBullets[i].y += BOSS_BULLET_SPEED * delta;
 
-      if (bossBullets[i].y > CANVAS_HEIGHT + 20) {
+      if (bossBullets[i].y > fieldHeight + 20) {
         destroyBossBullet(i);
         continue;
       }
@@ -453,6 +548,7 @@ async function initGame() {
           PLAYER_BULLET_HALF_WIDTH,
           PLAYER_BULLET_HALF_HEIGHT,
         )) {
+          fx.clash(bossBullets[i].x, (bossBullets[i].y + bullets[j].y) / 2);
           destroyBossBullet(i);
           destroyPlayerBullet(j);
           break;
@@ -470,28 +566,216 @@ async function initGame() {
         SHIP_HIT_HALF_HEIGHT,
       )) {
         destroyBossBullet(i);
-        showEndMessage('YOU LOSE');
+        fx.explodeShip(ship.x, ship.y);
+        ship.visible = false;
+        showEndMessage('hit');
         return;
       }
     }
   }
 
+  // ----- starting, shooting, restarting -----
+
+  // The first press of Start: the asteroids are already on the field behind the title.
+  function startGame() {
+    if (gameStarted) {
+      return;
+    }
+
+    gameStarted = true;
+    resetShots();
+    resetLevelTimer();
+    ui.setLevel(1, LEVEL_NAMES[1].toLowerCase());
+    ui.showPlaying();
+    ui.announce('Level 1', LEVEL_NAMES[1]);
+  }
+
+  function restartGame() {
+    if (!gameEnded || !ui.endScreenReady()) {
+      return;
+    }
+
+    clearPlayerBullets();
+    clearBossBullets();
+    destroyBoss();
+    for (let i = asteroids.length - 1; i >= 0; i -= 1) {
+      destroyAsteroid(i);
+    }
+    fx.reset();
+
+    currentLevel = 1;
+    gameEnded = false;
+    bossHp = BOSS_MAX_HP;
+    ship.visible = true;
+    ship.x = fieldWidth / 2;
+    ship.angle = 0;
+
+    spawnRandomAsteroids();
+    resetShots();
+    resetLevelTimer();
+    ui.setLevel(1, LEVEL_NAMES[1].toLowerCase());
+    ui.showPlaying();
+    ui.announce('Level 1', LEVEL_NAMES[1]);
+  }
+
+  function firePlayerShot() {
+    if (!gameStarted || gameEnded) {
+      return;
+    }
+
+    if (shotsLeft <= 0) {
+      ui.denyShot();
+      return;
+    }
+
+    createPlayerBullet();
+    shotsLeft -= 1;
+    ui.setShots(shotsLeft);
+  }
+
+  // ----- animation that runs whether or not a level is in progress -----
+
+  function animateScene(delta, deltaMS) {
+    sceneTime += deltaMS;
+    scenery.update(delta, deltaMS);
+
+    for (const asteroid of asteroids) {
+      asteroid.rotation = asteroid.baseRotation
+        + Math.sin(sceneTime * asteroid.swaySpeed + asteroid.swayPhase) * 0.07;
+
+      if (asteroid.appear < 1) {
+        asteroid.appear = Math.min(1, asteroid.appear + deltaMS / 450);
+        const shown = Math.max(0, asteroid.appear);
+        const eased = 1 - (1 - shown) * (1 - shown);
+        asteroid.alpha = eased;
+        asteroid.scale.set(asteroid.baseScale * (0.72 + 0.28 * eased));
+      }
+    }
+
+    shipRecoil *= 0.82 ** delta;
+    shipBody.y = shipRecoil * 5;
+    for (const flame of shipFlames) {
+      const flicker = Math.random();
+      flame.scale.set(0.15 + flicker * 0.03, 0.3 + flicker * 0.14);
+      flame.alpha = 0.75 + flicker * 0.25;
+    }
+
+    if (boss && boss.visible) {
+      boss.appear = Math.min(1, boss.appear + deltaMS / 500);
+      boss.alpha = boss.appear;
+
+      const charge = gameEnded ? 0 : bossShootTimer / BOSS_SHOOT_INTERVAL;
+      boss.eye.scale.set(0.3 + 0.36 * charge * charge);
+      boss.eye.alpha = 0.55 + 0.45 * charge;
+
+      boss.flash = Math.max(0, boss.flash - deltaMS / 280);
+      boss.hitFlash.alpha = boss.flash * 0.9;
+      const jolt = fx.calm ? 0 : boss.flash * boss.flash * 7;
+      const hover = fx.calm ? 0 : Math.sin(sceneTime / 600) * 2.5;
+      boss.body.position.set(randomBetween(-jolt, jolt), hover + randomBetween(-jolt, jolt));
+
+      // a damaged gunship smokes and throws sparks
+      if (bossHp <= BOSS_MAX_HP / 2) {
+        bossDamageClock -= deltaMS;
+        if (bossDamageClock <= 0) {
+          bossDamageClock = bossHp <= 1 ? randomBetween(110, 240) : randomBetween(320, 640);
+          fx.damageSmoke(boss.x + randomBetween(-32, 32), boss.y + randomBetween(-32, 32));
+        }
+      }
+    }
+
+    fx.update(delta, deltaMS);
+  }
+
+  function emitTrails(deltaMS) {
+    emberClock += deltaMS;
+    if (emberClock < 30) {
+      return;
+    }
+
+    emberClock = 0;
+    for (const bullet of bullets) {
+      fx.ember(bullet.x, bullet.y + 16, COLORS.ember);
+    }
+    for (const bullet of bossBullets) {
+      if (Math.random() < 0.5) {
+        fx.ember(bullet.x, bullet.y - 12, COLORS.enemy);
+      }
+    }
+  }
+
+  // shots still in the air when the game ends burn out instead of hanging frozen
+  function fadeLeftoverBullets(delta) {
+    for (const bullet of bullets) {
+      bullet.alpha = Math.max(0, bullet.alpha - 0.08 * delta);
+    }
+    for (const bullet of bossBullets) {
+      bullet.alpha = Math.max(0, bullet.alpha - 0.08 * delta);
+    }
+  }
+
+  // ----- window size -----
+
+  ui.onFieldChange((field) => {
+    const scaleX = field.width / fieldWidth;
+    const scaleY = field.height / fieldHeight;
+
+    fieldWidth = field.width;
+    fieldHeight = field.height;
+    app.renderer.resize(fieldWidth, fieldHeight, field.resolution);
+    scenery.layout(fieldWidth, fieldHeight, field.resolution);
+
+    // the field changed shape (the phone was turned): keep everything in the same relative place
+    if (scaleX !== 1 || scaleY !== 1) {
+      for (const item of [...asteroids, ...bullets, ...bossBullets]) {
+        item.x *= scaleX;
+        item.y *= scaleY;
+      }
+      ship.x = Math.max(SHIP_BOUND_MARGIN, Math.min(fieldWidth - SHIP_BOUND_MARGIN, ship.x * scaleX));
+      ship.y = fieldHeight - SHIP_BOTTOM_OFFSET;
+      if (boss) {
+        boss.x = Math.max(BOSS_RADIUS + 20, Math.min(fieldWidth - BOSS_RADIUS - 20, boss.x * scaleX));
+        updateBossHpBar();
+      }
+    }
+  });
+
+  // ----- input -----
+
   spawnRandomAsteroids();
 
   window.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.repeat) {
+      if (!gameStarted) {
+        startGame();
+      } else {
+        restartGame();
+      }
+      return;
+    }
+
+    if (!gameStarted) {
+      if (event.key === ' ' && !event.repeat) {
+        event.preventDefault();
+        startGame();
+      }
+      return;
+    }
+
     if (gameEnded) {
       return;
     }
 
     if (event.key in keys) {
+      event.preventDefault();
       keys[event.key] = true;
     }
 
-    if (event.key === ' ' && shotsLeft > 0 && !event.repeat) {
+    if (event.key === ' ') {
       event.preventDefault();
-      createPlayerBullet();
-      shotsLeft -= 1;
-      shotsText.text = `Shots: ${shotsLeft}`;
+      if (!event.repeat) {
+        firePlayerShot();
+      }
     }
   });
 
@@ -501,16 +785,38 @@ async function initGame() {
     }
   });
 
+  window.addEventListener('blur', () => {
+    keys.ArrowLeft = false;
+    keys.ArrowRight = false;
+  });
+
+  ui.onStart(startGame);
+  ui.onRestart(restartGame);
+  ui.bindPad({
+    onLeft: (down) => { keys.ArrowLeft = down && gameStarted && !gameEnded; },
+    onRight: (down) => { keys.ArrowRight = down && gameStarted && !gameEnded; },
+    onFire: firePlayerShot,
+  });
+
+  // ----- game loop -----
+
   app.ticker.add((ticker) => {
     const delta = ticker.deltaTime;
 
+    animateScene(delta, ticker.deltaMS);
+
+    if (!gameStarted) {
+      return;
+    }
+
     if (gameEnded) {
+      fadeLeftoverBullets(delta);
       return;
     }
 
     const elapsedSec = (Date.now() - levelStartTime) / 1000;
     timeLeft = Math.max(0, GAME_TIME_SEC - elapsedSec);
-    timerText.text = `Time: ${Math.ceil(timeLeft)}`;
+    ui.setTime(timeLeft);
 
     let targetAngle = 0;
 
@@ -522,7 +828,7 @@ async function initGame() {
       targetAngle = SHIP_MAX_TILT;
     }
 
-    ship.x = Math.max(SHIP_BOUND_MARGIN, Math.min(CANVAS_WIDTH - SHIP_BOUND_MARGIN, ship.x));
+    ship.x = Math.max(SHIP_BOUND_MARGIN, Math.min(fieldWidth - SHIP_BOUND_MARGIN, ship.x));
     ship.angle += (targetAngle - ship.angle) * SHIP_TILT_LERP;
 
     updatePlayerBullets(delta);
@@ -533,12 +839,47 @@ async function initGame() {
     }
 
     if (currentLevel === 2) {
-      updateBoss(delta, ticker.deltaMS);
-      updateBossBullets(delta);
+      // the win is settled first: once the gunship is down, its last shots cannot take the ship with it
       checkLevel2Win();
-      checkLevel2Lose();
+      if (!gameEnded) {
+        updateBoss(delta, ticker.deltaMS);
+        updateBossBullets(delta);
+        checkLevel2Lose();
+      }
     }
+
+    emitTrails(ticker.deltaMS);
   });
+
+  // Read-only view of the game for automated playthroughs: open the page with ?debug
+  if (new URLSearchParams(window.location.search).has('debug')) {
+    window.__arcadeShooter = {
+      snapshot: () => ({
+        started: gameStarted,
+        ended: gameEnded,
+        level: currentLevel,
+        timeLeft,
+        shotsLeft,
+        bossHp,
+        field: { width: fieldWidth, height: fieldHeight },
+        ship: { x: ship.x, y: ship.y },
+        asteroids: asteroids.map((asteroid) => ({ x: asteroid.x, y: asteroid.y, r: asteroid.hitRadius })),
+        bullets: bullets.map((bullet) => ({ x: bullet.x, y: bullet.y })),
+        boss: boss ? { x: boss.x, y: boss.y, moving: bossIsMoving, direction: bossMoveDirection } : null,
+        bossBullets: bossBullets.map((bullet) => ({ x: bullet.x, y: bullet.y })),
+        particles: fx.count(),
+      }),
+    };
+  }
+
+  // Show the title once the fonts are in, so the first frame is already set in them.
+  await Promise.race([
+    document.fonts ? document.fonts.ready : Promise.resolve(),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
+  ui.setShots(shotsLeft);
+  ui.setTime(timeLeft);
+  ui.showTitle();
 }
 
 window.addEventListener('DOMContentLoaded', initGame);
