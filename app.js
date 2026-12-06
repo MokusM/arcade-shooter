@@ -886,29 +886,35 @@ async function initGame() {
 
   spawnRandomAsteroids();
 
+  // Keys are read by their place on the keyboard (event.code), so P, M and X work in any layout.
+  // Shortcuts with Ctrl, Cmd or Alt belong to the browser: Ctrl+P prints, it does not pause.
   window.addEventListener('keydown', (event) => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
 
-    if (key === 'Escape' || key === 'p') {
+    const key = event.code;
+
+    if (key === 'Escape' || key === 'KeyP') {
       if (!event.repeat) {
         setPaused(!paused);
       }
       return;
     }
-    if (key === 'm') {
+    if (key === 'KeyM') {
       if (!event.repeat) {
         toggleSound();
       }
       return;
     }
-    if (key === 'x') {
+    if (key === 'KeyX') {
       if (!event.repeat) {
         toggleXray();
       }
       return;
     }
 
-    if (event.key === 'Enter' && !event.repeat) {
+    if ((key === 'Enter' || key === 'NumpadEnter') && !event.repeat) {
       if (paused) {
         setPaused(false);
       } else if (!gameStarted) {
@@ -920,7 +926,7 @@ async function initGame() {
     }
 
     if (!gameStarted) {
-      if (event.key === ' ' && !event.repeat) {
+      if (key === 'Space' && !event.repeat) {
         event.preventDefault();
         startGame();
       }
@@ -928,18 +934,18 @@ async function initGame() {
     }
 
     if (gameEnded || paused) {
-      if (event.key === ' ') {
+      if (key === 'Space') {
         event.preventDefault();
       }
       return;
     }
 
-    if (event.key in keys) {
+    if (key in keys) {
       event.preventDefault();
-      keys[event.key] = true;
+      keys[key] = true;
     }
 
-    if (event.key === ' ') {
+    if (key === 'Space') {
       event.preventDefault();
       if (!event.repeat) {
         firePlayerShot();
@@ -948,8 +954,8 @@ async function initGame() {
   });
 
   window.addEventListener('keyup', (event) => {
-    if (event.key in keys) {
-      keys[event.key] = false;
+    if (event.code in keys) {
+      keys[event.code] = false;
     }
   });
 
