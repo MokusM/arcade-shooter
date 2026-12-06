@@ -432,6 +432,13 @@ kbd {
   animation: pulse 1.4s ease-in-out infinite;
 }
 
+.loading--error {
+  padding: 0 24px;
+  line-height: 2;
+  color: var(--ink);
+  animation: none;
+}
+
 .game:not([data-state='loading']) .loading { display: none; }
 .game[data-state='loading'] .stage__canvas { opacity: 0; }
 .stage__canvas { transition: opacity 0.8s ease, filter 0.7s ease; }

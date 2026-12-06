@@ -45,7 +45,7 @@
 
 ## Технології
 
-- [PixiJS](https://pixijs.com/) 8.13.2 (CDN)
+- [PixiJS](https://pixijs.com/) 8.13.2 — локальна копія `vendor/pixi.min.js` з npm-пакета `pixi.js@8.13.2` (без рядка `sourceMappingURL`), гра не залежить від CDN. Якщо PixiJS, WebGL або спрайти не завантажилися, замість «Loading» з'являється повідомлення про помилку
 - Vanilla JavaScript (ES-модулі), без збірки
 - Шрифти Spectral, Jost і JetBrains Mono (Google Fonts)
 - Спрайти корабля, астероїдів, боса й уламків та фон згенеровано в Higgsfield; спрайти вирізано на прозорий фон
@@ -68,6 +68,9 @@ arcade-shooter/
 ├── fx.js           # вигляд: текстури, частинки, трасери, вибухи, струс, тло
 ├── ui.js           # масштабування поля, HUD, екрани, сенсорне керування
 ├── audio.js        # звук, синтезований через Web Audio
+├── vendor/
+│   ├── pixi.min.js           # PixiJS 8.13.2
+│   └── pixi.LICENSE.txt      # ліцензія MIT PixiJS
 ├── assets/
 │   ├── ship.webp             # корабель
 │   ├── asteroid-1…4.webp     # астероїди

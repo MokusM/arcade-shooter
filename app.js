@@ -1067,4 +1067,15 @@ async function initGame() {
   ui.showTitle();
 }
 
-window.addEventListener('DOMContentLoaded', initGame);
+// No WebGL, a missing PixiJS file or a sprite that failed to load: say so instead of "Loading" forever.
+function showLoadError(error) {
+  console.error(error);
+  const loading = document.getElementById('loading');
+  loading.textContent = 'The game could not load. Reload the page to try again.';
+  loading.setAttribute('role', 'alert');
+  loading.classList.add('loading--error');
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initGame().catch(showLoadError);
+});
