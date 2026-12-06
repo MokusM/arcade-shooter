@@ -135,7 +135,8 @@ async function initGame() {
   let timeLeft = GAME_TIME_SEC;
   let gameStarted = false;
   let gameEnded = false;
-  let levelStartTime = Date.now();
+  // the level clock counts ticker time, like everything else, so a frozen tab does not eat it
+  let levelElapsedMS = 0;
 
   let boss = null;
   let bossHp = BOSS_MAX_HP;
@@ -153,7 +154,6 @@ async function initGame() {
 
   // pause, sound, x-ray
   let paused = false;
-  let pausedAt = 0;
   let lastTickSecond = null;
   let xrayOn = ui.xrayFromUrl;
   let xrayTextClock = 0;
@@ -163,7 +163,7 @@ async function initGame() {
   }
 
   function resetLevelTimer() {
-    levelStartTime = Date.now();
+    levelElapsedMS = 0;
     timeLeft = GAME_TIME_SEC;
     ui.setTime(timeLeft);
   }
@@ -671,11 +671,9 @@ async function initGame() {
     keys.ArrowLeft = false;
     keys.ArrowRight = false;
     if (paused) {
-      pausedAt = Date.now();
       audio.suspend();
       ui.showPause();
     } else {
-      levelStartTime += Date.now() - pausedAt;
       audio.resume();
       ui.showPlaying();
     }
@@ -989,8 +987,8 @@ async function initGame() {
       return;
     }
 
-    const elapsedSec = (Date.now() - levelStartTime) / 1000;
-    timeLeft = Math.max(0, GAME_TIME_SEC - elapsedSec);
+    levelElapsedMS += ticker.deltaMS;
+    timeLeft = Math.max(0, GAME_TIME_SEC - levelElapsedMS / 1000);
     ui.setTime(timeLeft);
 
     // the last ten seconds tick
