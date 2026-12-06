@@ -684,10 +684,13 @@ async function initGame() {
     paused = value;
     keys.ArrowLeft = false;
     keys.ArrowRight = false;
+    // the ticker stops too: under the blurred pause card the last frame just stays, nothing is rendered
     if (paused) {
+      app.ticker.stop();
       audio.suspend();
       ui.showPause();
     } else {
+      app.ticker.start();
       audio.resume();
       ui.showPlaying();
     }
@@ -879,6 +882,11 @@ async function initGame() {
         boss.x = Math.max(BOSS_RADIUS + 20, Math.min(fieldWidth - BOSS_RADIUS - 20, boss.x * scaleX));
         updateBossHpBar();
       }
+    }
+
+    // a resized canvas is blank, and on pause the stopped ticker will not redraw it
+    if (paused) {
+      app.render();
     }
   });
 
