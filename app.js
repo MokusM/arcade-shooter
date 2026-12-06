@@ -680,7 +680,10 @@ async function initGame() {
   }
 
   function toggleSound() {
-    audio.unlock();
+    // on pause the sound stays suspended: the new setting is heard once the game resumes
+    if (!paused) {
+      audio.unlock();
+    }
     audio.toggle();
     ui.setSound(audio.isEnabled());
   }
