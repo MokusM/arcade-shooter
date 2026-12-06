@@ -414,8 +414,24 @@ async function initGame() {
     return Math.sqrt(dx * dx + dy * dy) < r1 + r2;
   }
 
-  function boxHit(x1, y1, hw1, hh1, x2, y2, hw2, hh2) {
-    return Math.abs(x1 - x2) < hw1 + hw2 && Math.abs(y1 - y2) < hh1 + hh2;
+  // Shots fly straight up or down, so over one frame a shot sweeps the vertical segment from prevY to y.
+  // Hits are tested against that whole segment: at a low frame rate a shot cannot skip through a target.
+  function sweptCircleHit(bullet, r1, x2, y2, r2) {
+    const top = Math.min(bullet.prevY, bullet.y);
+    const bottom = Math.max(bullet.prevY, bullet.y);
+    return circleHit(bullet.x, Math.max(top, Math.min(bottom, y2)), r1, x2, y2, r2);
+  }
+
+  // Two boxes moving vertically: the gap between them changes linearly over the frame,
+  // so they touched if the gap passed through the overlap range at any moment.
+  function sweptBoxHit(a, hw1, hh1, b, hw2, hh2) {
+    if (Math.abs(a.x - b.x) >= hw1 + hw2) {
+      return false;
+    }
+    const reach = hh1 + hh2;
+    const gapBefore = a.prevY - b.prevY;
+    const gapNow = a.y - b.y;
+    return Math.min(gapBefore, gapNow) < reach && Math.max(gapBefore, gapNow) > -reach;
   }
 
   function checkLevel1Complete() {
@@ -512,6 +528,7 @@ async function initGame() {
 
   function updatePlayerBullets(delta) {
     for (let i = bullets.length - 1; i >= 0; i -= 1) {
+      bullets[i].prevY = bullets[i].y;
       bullets[i].y -= BULLET_SPEED * delta;
 
       if (bullets[i].y < -20) {
@@ -521,9 +538,8 @@ async function initGame() {
 
       if (currentLevel === 1) {
         for (let j = asteroids.length - 1; j >= 0; j -= 1) {
-          if (circleHit(
-            bullets[i].x,
-            bullets[i].y,
+          if (sweptCircleHit(
+            bullets[i],
             PLAYER_BULLET_HALF_WIDTH,
             asteroids[j].x,
             asteroids[j].y,
@@ -540,9 +556,8 @@ async function initGame() {
       }
 
       if (currentLevel === 2 && boss && bossHp > 0) {
-        if (circleHit(
-          bullets[i].x,
-          bullets[i].y,
+        if (sweptCircleHit(
+          bullets[i],
           PLAYER_BULLET_HALF_WIDTH,
           boss.x,
           boss.y,
@@ -562,7 +577,10 @@ async function initGame() {
   }
 
   function updateBossBullets(delta) {
+    const shipBox = { x: ship.x, y: ship.y, prevY: ship.y };
+
     for (let i = bossBullets.length - 1; i >= 0; i -= 1) {
+      bossBullets[i].prevY = bossBullets[i].y;
       bossBullets[i].y += BOSS_BULLET_SPEED * delta;
 
       if (bossBullets[i].y > fieldHeight + 20) {
@@ -571,13 +589,11 @@ async function initGame() {
       }
 
       for (let j = bullets.length - 1; j >= 0; j -= 1) {
-        if (boxHit(
-          bossBullets[i].x,
-          bossBullets[i].y,
+        if (sweptBoxHit(
+          bossBullets[i],
           BOSS_BULLET_HALF_WIDTH,
           BOSS_BULLET_HALF_HEIGHT,
-          bullets[j].x,
-          bullets[j].y,
+          bullets[j],
           PLAYER_BULLET_HALF_WIDTH,
           PLAYER_BULLET_HALF_HEIGHT,
         )) {
@@ -589,13 +605,11 @@ async function initGame() {
         }
       }
 
-      if (bossBullets[i] && boxHit(
-        bossBullets[i].x,
-        bossBullets[i].y,
+      if (bossBullets[i] && sweptBoxHit(
+        bossBullets[i],
         BOSS_BULLET_HALF_WIDTH,
         BOSS_BULLET_HALF_HEIGHT,
-        ship.x,
-        ship.y,
+        shipBox,
         SHIP_HIT_HALF_WIDTH,
         SHIP_HIT_HALF_HEIGHT,
       )) {
