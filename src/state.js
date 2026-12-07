@@ -23,7 +23,7 @@ export function createState(field) {
     levelElapsedMS: 0,
     lastTickSecond: null,
 
-    input: { left: false, right: false },
+    input: { left: false, right: false, latest: null },
 
     player: null,
     asteroids: [],

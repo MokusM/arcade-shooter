@@ -49,8 +49,10 @@ export function resetPlayer({ state }) {
 export function movePlayer({ state }, delta) {
   const { player, input } = state;
   let targetTilt = 0;
+  const bothHeld = input.left && input.right;
+  const goLeft = bothHeld ? input.latest === 'left' : input.left;
 
-  if (input.left) {
+  if (goLeft) {
     player.x -= SHIP.speed * delta;
     targetTilt = -SHIP.maxTilt;
   } else if (input.right) {

@@ -6,6 +6,13 @@ import { toggleXray } from './xray.js';
 
 const MOVE_KEYS = new Map([['ArrowLeft', 'left'], ['ArrowRight', 'right']]);
 
+function holdSide(state, side, down) {
+  state.input[side] = down;
+  if (down) {
+    state.input.latest = side;
+  }
+}
+
 function stopMoving(state) {
   state.input.left = false;
   state.input.right = false;
@@ -69,7 +76,7 @@ function onKeyDown(game, event) {
 
   if (MOVE_KEYS.has(key)) {
     event.preventDefault();
-    state.input[MOVE_KEYS.get(key)] = true;
+    holdSide(state, MOVE_KEYS.get(key), true);
   }
 
   if (key === 'Space') {
@@ -86,7 +93,7 @@ export function bindInput(game) {
   window.addEventListener('keydown', (event) => onKeyDown(game, event));
   window.addEventListener('keyup', (event) => {
     if (MOVE_KEYS.has(event.code)) {
-      state.input[MOVE_KEYS.get(event.code)] = false;
+      holdSide(state, MOVE_KEYS.get(event.code), false);
     }
   });
   window.addEventListener('blur', () => stopMoving(state));
@@ -107,8 +114,8 @@ export function bindInput(game) {
   // the pad moves the ship only while a level is actually being played
   const canMove = () => state.started && !state.ended && !state.paused;
   ui.bindPad({
-    onLeft: (down) => { state.input.left = down && canMove(); },
-    onRight: (down) => { state.input.right = down && canMove(); },
+    onLeft: (down) => holdSide(state, 'left', down && canMove()),
+    onRight: (down) => holdSide(state, 'right', down && canMove()),
     onFire: () => fireShot(game),
   });
 }
