@@ -345,8 +345,6 @@ export function createUi({ landscape, portrait, rules }) {
     setXray,
     setXrayText,
     vibrate,
-    notifyParent,
-    embedded,
     xrayFromUrl: query.has('xray'),
     onResume: (handler) => btnResume.addEventListener('click', handler),
     onPauseButton: (handler) => btnPause.addEventListener('click', handler),

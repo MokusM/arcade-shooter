@@ -561,7 +561,6 @@ export function createFx({ world, layer }) {
     update,
     reset,
     later,
-    shake,
     makeTracer,
     muzzle,
     ember,
