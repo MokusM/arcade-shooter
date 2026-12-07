@@ -1,4 +1,4 @@
-// Sound of Arcade Shooter, synthesised with the Web Audio API: no audio files.
+// Sound of Arcade Shooter, synthesized with the Web Audio API: no audio files.
 // Every sound is a few oscillators and filtered noise, so it stays tiny and can be tuned in code.
 // Browsers only allow sound after a click or a key press, so unlock() is called from those.
 

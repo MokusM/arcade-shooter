@@ -220,16 +220,22 @@ export function createUi({ landscape, portrait, rules }) {
 
     const facts = document.getElementById('endFacts');
     facts.textContent = '';
+    // the level reads "Level 2/2": its label comes first
     const rows = [
-      [`${level}/${rules.levels}`, 'level'],
+      [`${level}/${rules.levels}`, 'Level', true],
       [formatClock(timeLeft), 'left on the clock'],
       [String(shotsLeft), shotsLeft === 1 ? 'shot left' : 'shots left'],
     ];
-    rows.forEach(([value, label]) => {
+    rows.forEach(([value, label, labelFirst]) => {
       const item = document.createElement('li');
       const number = document.createElement('b');
       number.textContent = value;
-      item.append(number, ` ${label}`);
+      if (labelFirst) {
+        item.classList.add('facts__label-first');
+        item.append(`${label} `, number);
+      } else {
+        item.append(number, ` ${label}`);
+      }
       facts.appendChild(item);
     });
 

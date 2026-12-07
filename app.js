@@ -42,11 +42,11 @@ async function initGame() {
   const BOSS_Y = 160;
 
   // Presentation only: none of these touch the rules above.
-  const SHIP_ENGINES = [{ x: -8.3, y: 40 }, { x: 8.3, y: 40 }]; // nozzle centres in ship.webp at 85 units
+  const SHIP_ENGINES = [{ x: -8.3, y: 40 }, { x: 8.3, y: 40 }]; // nozzle centers in ship.webp at 85 units
   const ASTEROID_SPRITE_SCALE = 2.2; // sprite size per unit of hit radius: the rock's body covers the hit circle
   const ASTEROID_MAX_TILT = 0.5; // the rocks are lit from the upper left, so they only lean a little
-  const BOSS_SPRITE_ANCHOR = { x: 0.5013, y: 0.4667 }; // the reactor eye, centre of the hit circle
-  const BOSS_SPRITE_DISC_PX = 466.5; // width of the armoured disc in boss.webp
+  const BOSS_SPRITE_ANCHOR = { x: 0.5013, y: 0.4667 }; // the reactor eye, center of the hit circle
+  const BOSS_SPRITE_DISC_PX = 466.5; // width of the armored disc in boss.webp
   const BOSS_HP_SEGMENT_GAP = 4;
   const END_SCREEN_DELAY = { win: 1900, hit: 1100, time: 500, shots: 500 };
   const LEVEL_NAMES = { 1: 'Asteroid field', 2: 'The gunship' };

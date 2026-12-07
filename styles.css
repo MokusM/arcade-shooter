@@ -486,6 +486,7 @@ kbd {
   padding: 0 calc(var(--u) * 12);
 }
 
+.game[data-orient='portrait'] .facts li.facts__label-first { flex-direction: column-reverse; }
 .game[data-orient='portrait'] .facts li:nth-child(odd) { border-left: 0; }
 .game[data-orient='portrait'] .facts b { font-size: max(18px, calc(var(--u) * 30)); }
 .game[data-orient='portrait'] .controls { font-size: max(12px, calc(var(--u) * 17)); }
