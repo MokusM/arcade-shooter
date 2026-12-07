@@ -12,7 +12,15 @@ export function setXray({ state, ui, layers }, on) {
 }
 
 export function toggleXray(game) {
-  setXray(game, !game.state.xray);
+  const { state, app } = game;
+  setXray(game, !state.xray);
+  if (state.paused) {
+    if (state.xray) {
+      state.xrayTextClock = 0;
+      drawXray(game, 0);
+    }
+    app.render();
+  }
 }
 
 function box(layer, x, y, halfWidth, halfHeight, style) {
