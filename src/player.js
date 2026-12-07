@@ -59,7 +59,7 @@ export function movePlayer({ state }, delta) {
   }
 
   player.x = clamp(player.x, SHIP.boundMargin, state.field.width - SHIP.boundMargin);
-  player.tilt += (targetTilt - player.tilt) * SHIP.tiltLerp;
+  player.tilt += (targetTilt - player.tilt) * (1 - (1 - SHIP.tiltLerp) ** delta);
 }
 
 // the field changed shape: keep the ship at the same relative place, on its line near the bottom
