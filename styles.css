@@ -625,7 +625,11 @@ kbd {
 .corner__btn:focus-visible {
   color: var(--ink);
   border-color: var(--ink-faint);
-  outline: none;
+}
+
+.corner__btn:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 2px;
 }
 
 .corner__btn svg {
@@ -681,7 +685,7 @@ html.is-embed,
 html.is-embed body { background: transparent; }
 
 /* the HUD is hidden on the title card: so are its buttons */
-.game[data-state='title'] .hud .corner { pointer-events: none; }
+.game[data-state='title'] .hud .corner { visibility: hidden; }
 
 /* very narrow phones: slightly smaller pad buttons, so the bar never crowds */
 @media (max-width: 360px) {
