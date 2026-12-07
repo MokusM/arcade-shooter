@@ -275,8 +275,8 @@ export function createFx({ world, layer }) {
     spawn(textures.glow, {
       x, y, tint, life, add: true,
       sx0: (radius * 2.4) / 128,
-      sx1: (radius * 5.2) / 128,
-      alpha0: calm ? 0.55 : 1,
+      sx1: (radius * (calm ? 2.4 : 5.2)) / 128,
+      alpha0: calm ? 0.4 : 1,
     });
   }
 
@@ -448,9 +448,11 @@ export function createFx({ world, layer }) {
       later(i * 150, () => {
         const px = x + rand(-radius, radius) * 0.7;
         const py = y + rand(-radius, radius) * 0.7;
-        flash(px, py, 26, 0xff7a34, 300);
-        flash(px, py, 11, 0xffe6c8, 150);
-        sparks(px, py, 10, { speedMin: 2, speedMax: 9, tints: HULL_SPARKS });
+        if (!calm) {
+          flash(px, py, 26, 0xff7a34, 300);
+          flash(px, py, 11, 0xffe6c8, 150);
+          sparks(px, py, 10, { speedMin: 2, speedMax: 9, tints: HULL_SPARKS });
+        }
         puffs(px, py, 2, 20, COLORS.soot, 0.55);
         shake(6, 200);
       });

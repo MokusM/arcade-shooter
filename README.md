@@ -11,7 +11,7 @@
 - Стартовий екран з правилами й керуванням, екрани перемоги та поразки з кнопкою «Play again»
 - Поле масштабується під вікно; у вузькому високому вікні (телефон вертикально) воно стає портретним
 - Сенсорне керування на телефоні й планшеті
-- Ефекти: трасери зі слідом, вибухи з іскрами й уламками, спалах і тремтіння боса від влучання, струс екрана, зерно та віньєтка. Якщо в системі ввімкнено «менше руху» (`prefers-reduced-motion`), струсу немає
+- Ефекти: трасери зі слідом, вибухи з іскрами й уламками, спалах і тремтіння боса від влучання, струс екрана, зерно та віньєтка. Якщо в системі ввімкнено «менше руху» (`prefers-reduced-motion`), струсу й тремтіння боса немає, спалахи тьмяніші й не розростаються, а замість ланцюжка вибухів на корпусі боса лише дим
 - Звук синтезовано в коді через Web Audio (жодного аудіофайлу): постріли, вибухи, удари по босу, відлік останніх 10 секунд, низький фоновий гул. Вимикається кнопкою або клавішею `M`, вибір запам'ятовується
 - Пауза: `Esc` або кнопка в куті; гра сама стає на паузу, коли вкладку сховано, тож час не спливає за спиною. На паузі зупиняються й звук, і рендер: під розмитою карткою стоїть останній кадр
 - Вібрація на телефоні при вибухах і влучаннях (де браузер її підтримує)
@@ -135,5 +135,5 @@ Arcade Shooter is a browser arcade game built with PixiJS: fly a ship, clear an 
 - Controls: `←` / `→` move, `Space` shoots, `Enter` starts and plays again, `Esc` or `P` pauses, `M` toggles sound, `X` toggles the x-ray view (hitboxes and live stats). Keys work by physical position, so any keyboard layout is fine. On phones and tablets there are `◀` `▶` and `Fire` buttons; a tall narrow window switches the field to portrait.
 - Code: small ES modules in `src/` (config, state, player, asteroids, boss, bullets, collisions, levels, input, loop); game state lives in plain objects that hold their Pixi sprites.
 - Run: the game is plain JavaScript with ES modules and no build step, so serve the folder with any static server instead of opening `index.html` from disk, for example `npx serve .`
-- Stack: PixiJS 8.13.2 (a local copy in `vendor/`, no CDN), vanilla JavaScript, sound synthesized with the Web Audio API (no audio files), `prefers-reduced-motion` turns off screen shake.
+- Stack: PixiJS 8.13.2 (a local copy in `vendor/`, no CDN), vanilla JavaScript, sound synthesized with the Web Audio API (no audio files), `prefers-reduced-motion` turns off screen shake and the boss jolt, dims the flashes and drops the chain of blasts on the boss.
 - Embedding: `?embed` drops the page background so the game fits in an `<iframe>`, and the game reports its state to the parent page with `postMessage`.
