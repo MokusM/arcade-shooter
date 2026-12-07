@@ -107,3 +107,13 @@ arcade-shooter/
 
 - `?touch=1` показує сенсорні кнопки на комп'ютері, `?touch=0` ховає їх на телефоні.
 - `?debug` додає `window.__arcadeShooter.snapshot()` — знімок стану гри лише для читання (рівень, час, постріли, позиції). Потрібен для автоматичного проходження.
+
+## English
+
+Arcade Shooter is a browser arcade game built with PixiJS: fly a ship, clear an asteroid field, then bring down a boss gunship before time or ammo runs out. Live: https://arcade-shooter-five.vercel.app.
+
+- Rules: two levels. Level 1: destroy all 8 asteroids. Level 2: hit the gunship 4 times while dodging its fire. Each level gives you 60 seconds and 10 shots. You lose if time runs out, if you are out of shots with no bullets left on screen, or if a boss bullet hits your ship. Your bullets and the boss's can destroy each other.
+- Controls: `←` / `→` move, `Space` shoots, `Enter` starts and plays again, `Esc` or `P` pauses, `M` toggles sound, `X` toggles the x-ray view (hitboxes and live stats). Keys work by physical position, so any keyboard layout is fine. On phones and tablets there are `◀` `▶` and `Fire` buttons; a tall narrow window switches the field to portrait.
+- Run: the game is plain JavaScript with ES modules and no build step, so serve the folder with any static server instead of opening `index.html` from disk, for example `npx serve .`
+- Stack: PixiJS 8.13.2 (a local copy in `vendor/`, no CDN), vanilla JavaScript, sound synthesized with the Web Audio API (no audio files), `prefers-reduced-motion` turns off screen shake.
+- Embedding: `?embed` drops the page background so the game fits in an `<iframe>`, and the game reports its state to the parent page with `postMessage`.
