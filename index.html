@@ -77,7 +77,7 @@
       <section class="screen screen--end" id="screenEnd" aria-labelledby="endTitle">
         <div class="screen__body">
           <p class="kicker" id="endKicker">Mission failed</p>
-          <h1 class="title" id="endTitle">You lose</h1>
+          <h2 class="title" id="endTitle">You lose</h2>
           <p class="lede" id="endLine">Out of time.</p>
           <ul class="facts" id="endFacts"></ul>
           <button class="btn" id="btnAgain" type="button">Play again</button>
@@ -88,7 +88,7 @@
       <section class="screen screen--pause" id="screenPause" aria-labelledby="pauseTitle">
         <div class="screen__body">
           <p class="kicker">Mission on hold</p>
-          <h1 class="title" id="pauseTitle">Paused</h1>
+          <h2 class="title" id="pauseTitle">Paused</h2>
           <p class="lede">The clock is stopped.</p>
           <button class="btn" id="btnResume" type="button">Resume</button>
           <p class="hint">or press Esc</p>
@@ -113,7 +113,7 @@
       <p class="loading" id="loading">Loading</p>
     </div>
 
-    <div class="pad" id="pad" aria-label="Touch controls">
+    <div class="pad" id="pad" role="group" aria-label="Touch controls">
       <div class="pad__group">
         <button class="pad__btn" id="padLeft" type="button" aria-label="Move left">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg>
