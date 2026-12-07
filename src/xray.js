@@ -37,7 +37,10 @@ export function drawXray({ state, app, ui, fx, layers }, deltaMS) {
     box(layer, player.x, player.y, SHIP.hitHalfWidth, SHIP.hitHalfHeight, ours);
   }
   for (const bullet of bullets) {
-    box(layer, bullet.x, bullet.y, PLAYER_BULLET.halfWidth, PLAYER_BULLET.halfHeight, ours);
+    layer.circle(bullet.x, bullet.y, PLAYER_BULLET.halfWidth).stroke(ours);
+    if (state.level === 2) {
+      box(layer, bullet.x, bullet.y, PLAYER_BULLET.halfWidth, PLAYER_BULLET.halfHeight, { ...ours, alpha: 0.4 });
+    }
   }
   for (const bullet of bossBullets) {
     box(layer, bullet.x, bullet.y, BOSS_BULLET.halfWidth, BOSS_BULLET.halfHeight, theirs);
