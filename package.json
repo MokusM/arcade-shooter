@@ -1,0 +1,9 @@
+{
+  "name": "arcade-shooter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A browser arcade shooter built with PixiJS: clear an asteroid field, then take down a boss gunship.",
+  "scripts": {
+    "start": "npx --yes serve ."
+  }
+}
