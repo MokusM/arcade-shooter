@@ -1,6 +1,6 @@
 // Visual layer of Arcade Shooter: generated textures, a pooled particle system,
 // tracers, explosions, screen shake and the scenery around the playfield.
-// Nothing in this file changes game state; app.js calls it on game events.
+// Nothing in this file changes game state; the game modules call it on game events.
 
 const TAU = Math.PI * 2;
 const MAX_PARTICLES = 520;

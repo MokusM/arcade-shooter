@@ -1,6 +1,6 @@
 // Page-side interface of Arcade Shooter: fitting the playfield to the window,
 // the HUD, the title and end screens, and the touch controls.
-// It knows nothing about game rules; app.js tells it what to show.
+// It knows nothing about game rules; the game modules tell it what to show.
 
 const MAX_RESOLUTION = 3;
 const MAX_BACKING_WIDTH = 2880;
